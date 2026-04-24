@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-6 Reading Quest</title>
+    <style>
+        :root { --primary: #4a90e2; --success: #4caf50; --wrong: #ff5252; --bg: #f8fafc; }
+        body { font-family: 'Comic Sans MS', sans-serif; background: var(--bg); margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .card { background: white; width: 100%; max-width: 800px; padding: 30px; border-radius: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); border: 6px solid var(--primary); text-align: center; }
+        .hidden { display: none; }
+        .btn { background: var(--primary); color: white; border: none; padding: 18px 28px; border-radius: 50px; cursor: pointer; font-size: 20px; width: 100%; margin-top: 15px; font-weight: bold; transition: 0.2s; box-shadow: 0 4px 0 #2980b9; }
+        .btn:active { transform: translateY(4px); box-shadow: none; }
+        .passage { font-size: 1.5rem; text-align: left; line-height: 1.8; background: #fffdeb; padding: 30px; border-radius: 20px; border: 3px dashed #f1c40f; margin: 20px 0; }
+        .word { cursor: pointer; padding: 2px 6px; border-radius: 8px; display: inline-block; transition: 0.1s; }
+        .word:hover { background: #dbeafe; }
+        .correct { background: var(--success) !important; color: white; transform: scale(1.1); }
+        .incorrect { background: var(--wrong) !important; color: white; }
+        select { width: 100%; padding: 15px; border-radius: 12px; font-size: 18px; border: 3px solid var(--primary); background: white; margin-bottom: 10px; }
+        .progress-text { font-weight: bold; color: var(--primary); margin-bottom: 10px; }
+        #feedback { font-size: 1.2rem; font-weight: bold; height: 1.5rem; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div id="setup">
+        <h1 style="font-size: 2.5rem;">🌟 Reading Quest</h1>
+        <p>Pick your grade to begin!</p>
+        <select id="gradeSelect">
+            <option value="K">Kindergarten</option>
+            <option value="1st">1st Grade</option>
+            <option value="2nd">2nd Grade</option>
+            <option value="3rd">3rd Grade</option>
+            <option value="4th">4th Grade</option>
+            <option value="5th">5th Grade</option>
+            <option value="6th">6th Grade</option>
+        </select>
+        <button class="btn" onclick="initGame()">Start Quest! 🚀</button>
+    </div>
+
+    <div id="game-container" class="hidden">
+        <div id="step1">
+            <h2>Step 1: Read the Story</h2>
+            <div id="pText" class="passage"></div>
+            <button class="btn" onclick="goToStep(2)">Done Reading! 📖</button>
+        </div>
+
+        <div id="step2" class="hidden">
+            <h2>Step 2: Word Hunter</h2>
+            <p id="taskInstruct" style="font-size: 1.2rem; background: #e0f2fe; padding: 10px; border-radius: 10px;"></p>
+            <div id="interactivePassage" class="passage"></div>
+            <div class="progress-text" id="foundCounter">Found: 0 / 0</div>
+            <div id="wordFeedback" style="color: var(--wrong); font-weight: bold;"></div>
+            <button id="nextStepBtn" class="btn hidden" onclick="goToStep(3)">Great Job! Next Step ➡️</button>
+        </div>
+
+        <div id="step3" class="hidden">
+            <h2>Step 3: Quick Quiz</h2>
+            <p id="compQuestion" style="font-size: 1.3rem; margin-bottom: 25px; text-align: left;"></p>
+            <div id="compOptions"></div>
+        </div>
+    </div>
+
+    <div id="win-screen" class="hidden">
+        <h1 style="font-size: 3rem;">🎉 Good job!</h1>
+        <p style="font-size: 1.5rem;">You finished the quest! Ready for another one?</p>
+        <button class="btn" onclick="location.reload()">Play Again 🔄</button>
+    </div>
+</div>
+
+<script>
+    // Paste your CSV content here
+    const csvData = `Grade,Passage,Task_Instruction,Correct_Indices,Comp_Question (Modular Type),Comp_Options
+K,The sun is hot.,Click the star.,1,(ID) Is the sun cold?,Yes|No|Maybe
+K,I see a blue fish.,Click the color.,3,(ID) What is blue?,The fish|The cat|The dog
+K,A bug is on a leaf.,Click the animal.,1,(ID) Where is the bug?,On a leaf|In water|In air
+K,We can jump high.,Click the action.,2,(ID) Can they jump?,Yes|No|Slowly
+K,My red hat is big.,Click the size.,4,(ID) What color is the hat?,Red|Blue|Green
+K,The dog can bark.,Click the animal.,1,(ID) What can the dog do?,Bark|Sing|Fly
+K,Look at the green tree.,Click the color.,4,(ID) What color is the tree?,Green|Yellow|Brown
+K,I like to eat cake.,Click the food.,4,(ID) What is the person eating?,Cake|Pizza|Apple
+1st,The bird is in the nest. It has eggs.,Click the home.,5,(Literal) What is in the nest?,Eggs|Milk|Rocks
+1st,Rain falls down. It makes the grass green.,Click the weather.,0,(Literal) What does the rain do?,Makes grass green|Makes it hot|Makes it snow
+1st,I have a fast car. The car is red.,Click the speed word.,3,(Literal) What color is the car?,Red|Blue|Fast
+1st,The cow says moo. It lives on a farm.,Click the place.,9,(Literal) Where does the cow live?,A farm|A house|The ocean
+1st,Look at the stars. They shine at night.,Click the time.,7,(Literal) When do stars shine?,Night|Day|Morning
+1st,She has a pretty flower. The flower smells good.,Click the adjective.,3,(Literal) How does the flower smell?,Good|Bad|Like pizza
+1st,A seed grows up. It becomes a plant.,Click the plant part.,1,(Literal) What does the seed become?,A plant|A rock|A bug
+1st,We go to school. We learn how to read.,Click the verb.,8,(Literal) What do they do at school?,Read|Sleep|Dance
+2nd,Turtles move very slowly. They carry a shell. It protects their bodies.,Click the adverb.,3,(Retrieval) What is the shell's purpose?,Protection|To swim|To eat
+2nd,An apple is a fruit. It can be red or green. Many people like to eat them.,Click the fruits.,1,(Retrieval) What colors can apples be?,Red or green|Blue|Purple
+2nd,The library is very quiet. Students go there to study. It is full of books.,Click the noun.,1,(Retrieval) Why do students go there?,To study|To play|To sleep
+2nd,Spiders have eight legs. They spin webs to catch bugs. Most spiders are helpful.,Click the number.,2,(Retrieval) How many legs do spiders have?,Eight|Six|Four
+2nd,Rocks can be hard. Some rocks are smooth and shiny. You can find them outside.,Click the adjectives.,3|7|9,(Retrieval) Where can you find rocks?,Outside|Inside|In space
+2nd,Bees make sweet honey. They live in a hive. They fly from flower to flower.,Click the noun.,0,(Retrieval) Where do bees live?,A hive|A nest|A hole
+2nd,Winter is very cold. We wear warm coats and hats. It might snow today.,Click the season.,0,(Retrieval) What do we wear in winter?,Coats and hats|Swimsuits|Shorts
+2nd,The moon is in space. It orbits the Earth. We see it at night.,Click the planet.,7,(Retrieval) When do we see the moon?,At night|At lunch|In the morning
+3rd,Ants are very strong. They work together in a colony. They can carry heavy food. A queen ant stays inside.,Click the group name.,8,(Process) How do ants get work done?,Collaboration|Working alone|Sleeping
+3rd,Plants need light to grow. They also need water and soil. Leaves make food for the plant. Roots hold the plant down.,Click the plant parts.,12|18,(Sequence) What part of the plant holds it in place?,Roots|Leaves|Soil
+3rd,Firefighters help the community. They drive big red trucks. They put out dangerous fires. They also save people and pets.,Click the job title.,0,(Inference) Why are firefighters important?,They keep us safe|They drive fast|They like trucks
+3rd,Frogs are amazing amphibians. They start their lives in water. Then they grow legs for land. They can jump very high.,Click the category.,3,(Inference) Where do frogs live part of their lives?,Both land and water|Only in trees|Only on land
+3rd,Magnets can pull objects. They are made of metal. They have a north and south pole. Some metals do not stick.,Click the poles.,13|15,(Inference) Do all metals stick to magnets?,No|Yes|Only at night
+3rd,A map shows us where to go. It has a compass rose. This shows north and south. Legends explain the map symbols.,Click the tool.,6|7,(Process) How do you know what a symbol means?,Check the legend|Look at the compass|Spin the map
+3rd,The desert is very dry. Very little rain falls there. Animals like camels live there. They store water in their bodies.,Click the biome.,1,(Inference) How do camels survive the desert?,Storing water|Drinking ocean water|Running fast
+3rd,Healthy food gives you energy. You should eat fruits and vegetables. Drink plenty of water every day. This keeps your body strong.,Click the nouns.,8|10,(Process) What is the benefit of healthy food?,Increased energy|Better sleep|More toys
+4th,The Earth has four layers. The crust is the outside part. Below that is the mantle. The core is in the center. It is very hot there.,Click the layers.,5|11|14,(Structural) Which layer is deepest?,The core|The crust|The mantle
+4th,Benjamin Franklin was a scientist. He discovered that lightning is electricity. He also invented the bifocal glasses. He was a very busy man. He helped start a new country.,Click the inventor.,0|1,(Context) What was Franklin’s role in America?,Founding father|Famous king|Army general
+4th,Mammals are warm-blooded animals. Most mammals have fur or hair. They breathe air using their lungs. Mothers feed their babies milk. Whales are mammals that live in water.,Click the attributes.,7|9,(Process) How do whales breathe?,With lungs|With gills|Through skin
+4th,Volcanoes are openings in Earth. Magma flows out as hot lava. This can create new islands. Some volcanoes are under the sea. Others are on high mountains.,Click the liquid rock.,5|10,(Inference) How can a volcano change the map?,Create islands|Move the moon|Dry the ocean
+4th,The skeleton supports your body. It is made of many bones. The skull protects your brain. Ribs protect your heart and lungs. Joints help you move around.,Click the organs.,14|20|22,(Structural) What is the skull's main job?,Brain protection|Pumping blood|Moving legs
+4th,Solar energy comes from the sun. We use panels to catch light. This light turns into electricity. It is a renewable resource. It does not hurt the air.,Click the energy source.,0|1,(Process) How is the light used?,Turned to electricity|Turned to water|Turned to wind
+4th,Many animals migrate each year. Birds fly south for the winter. They look for warmer weather. This helps them find more food. They return in the spring.,Click the verb.,3,(Cause/Effect) Why do animals move south?,Food and warmth|To hide from cats|To play in snow
+4th,The water cycle moves water around. Evaporation turns water into vapor. Condensation creates the white clouds. Precipitation is rain or snow. Collection happens in the oceans.,Click the processes.,6|11|17|23,(Process) What step creates rain?,Precipitation|Evaporation|Collection
+5th,Matter exists in three main states. Solids have a definite shape. Liquids flow and take the shape of containers. Gases expand to fill any space. Adding heat can change these states. This is a basic rule of chemistry.,Click the states.,6|11|19,"(Context Clue) What does ""definite"" mean here?",Fixed|Changing|Invisible
+5th,Civil rights leaders fought for fairness. Martin Luther King Jr. gave famous speeches. He wanted everyone to be treated equally. Rosa Parks helped start a big protest. People marched to change the laws. Their work changed American history forever.,Click the leaders.,6|7|8|9|13|14,(Main Idea) What was the primary goal?,Legal equality|Winning elections|Starting wars
+5th,The Great Depression was a difficult time. Many people lost their jobs and homes. Banks closed across the entire country. Families had to stand in bread lines. President Roosevelt started the New Deal. This helped create jobs for many people.,Click the program.,30|31,"(Context Clue) What does ""Depression"" refer to here?",Economic crash|Feeling sad|Heavy rain
+5th,"Ecosystems consist of living things. Biotic factors include plants and animals. Abiotic factors include rocks and sunlight. Everything works together in a balance. If one part changes, everything is affected. This is called the web of life.",Click the non-living term.,11,(Scientific) What happens if a balance is broken?,Everything is affected|Nothing changes|Animals sleep
+5th,"Space exploration began many years ago. The first person in space was Yuri Gagarin. Later, Neil Armstrong walked on the moon. This was a giant leap for mankind. Robots now explore distant planets like Mars. They send photos back to scientists on Earth.",Click the astronauts.,10|11|14|15,(Main Idea) How has exploration changed over time?,We use robots now|We stopped looking|Only humans go
+5th,The heart is a powerful muscle. It pumps blood through your whole body. Arteries carry oxygen to your cells. Veins bring the blood back to the heart. This cycle never stops during your life. Exercise helps keep your heart healthy.,Click the vessels.,14|22,(Summarization) What is the heart's main function?,Transportation|Thinking|Breathing
+5th,The Declaration of Independence is important. It was written in the year 1776. It said the colonies were free. Thomas Jefferson wrote most of the words. It is kept in a special building. Many people visit it every single year.,Click the author.,18|19,(Historical) What was the document's main message?,Freedom|New taxes|Building cities
+5th,"Photosynthesis is how plants make food. They use sunlight, water, and carbon dioxide. Chlorophyll makes the leaves look green. This process also releases fresh oxygen. Without plants, we would not have air. It is a vital part of nature.",Click the gas.,10|11,(Main Idea) Why are plants vital to humans?,They provide oxygen|They are green|They look nice
+6th,The Renaissance was a time of rebirth. It began in Italy during the 1300s. Artists like Leonardo da Vinci created masterpieces. Scientists started to question old ideas. Trade with other countries grew very fast. This era changed art and science forever. Many famous inventions were made during this time.,Click the artist.,15|16|17,"(Historical Inference) Why was it called a ""rebirth""?",Knowledge was renewed|People were born again|The sun grew brighter
+6th,DNA is the blueprint of life. It is shaped like a twisted ladder. This structure is called a double helix. Genes carry traits from parents to children. Every living thing has a unique code. Scientists study DNA to solve many crimes. Modern medicine relies on this genetic information.,Click the structure name.,15|16,"(Analogy Analysis) Why use the word ""blueprint""?",It's a detailed plan|It is colored blue|It is made of paper
+6th,The Industrial Revolution changed how people worked. Machines replaced many hand tools in factories. People moved from farms to big cities. This caused cities to grow very quickly. Steam engines powered the new trains and ships. Pollution became a problem for the first time. Our modern world started with these big changes.,Click the engine type.,31|32,(Evaluation) What is an unintended consequence?,Environmental issues|Faster travel|More clothes
+6th,Our solar system is part of a galaxy. The Milky Way contains billions of stars. Gravity holds all of these objects together. Black holes might exist at the center. Astronomers use telescopes to see far away. Light years measure the distance between stars. We are still learning about the vast universe.,Click the galaxy name.,10|11,(Scientific Concept) What is the role of gravity?,Binding force|Repelling objects|Creating light
+6th,Ancient Greece had a major impact on us. They created the first system of democracy. Philosophers like Socrates asked many hard questions. The Olympic Games started in Greek cities. Architecture like the Parthenon is still famous. Greek myths tell stories about powerful gods. We still use their ideas in our world.,Click the government.,14,(Rhetorical Impact) What is the author’s tone?,Appreciative|Critical|Indifferent
+6th,Climate change is a global environmental issue. The Earth's average temperature is rising slowly. Greenhouse gases trap heat in the atmosphere. This causes ice caps to melt and seas to rise. Renewable energy can help reduce this problem. Planting more trees is another way to help. Everyone must work together to protect our planet.,Click the gases.,16|17,(Cause/Effect) How do greenhouse gases affect heat?,They retain it|They reflect it away|They cool it down
+6th,The Middle Ages lasted for a thousand years. Knights lived by a code called chivalry. Feudalism was the main system of land. Castles were built for safety and defense. The Black Death was a terrible sickness then. Monks kept history alive by writing books. Life was very different for people back then.,Click the social system.,15,(Synthesis) What was the primary focus of the era?,Protection and Order|Discovery and Space|Technology and Speed
+6th,"The protagonist faced a difficult internal conflict. He wanted to help his friend but feared the danger. His decision would change his life forever. He stood at the edge of the forest, heart racing. Sometimes doing the right thing is the hardest choice. His courage was about to be tested.",Click the character term.,1,"(Literary Analysis) What is an ""internal conflict""?",A mental struggle|A physical fight|A loud argument`;
+
+    let currentQuiz = null;
+    let foundIndices = new Set();
+
+    function parseCSVLine(line) {
+        const result = [];
+        let current = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+            const char = line[i];
+            if (char === '"' && line[i+1] === '"') {
+                current += '"'; i++;
+            } else if (char === '"') {
+                inQuotes = !inQuotes;
+            } else if (char === ',' && !inQuotes) {
+                result.push(current);
+                current = '';
+            } else {
+                current += char;
+            }
+        }
+        result.push(current);
+        return result;
+    }
+
+    function initGame() {
+        const grade = document.getElementById('gradeSelect').value;
+        const lines = csvData.trim().split(/\r?\n/).filter(l => l.trim() !== "");
+        
+        const quizzes = lines.slice(1).map(line => {
+            const parts = parseCSVLine(line);
+            const clean = (str) => {
+                if (!str) return "";
+                let s = str.trim();
+                // Remove (...) metadata from questions
+                s = s.replace(/\s*\([^)]*\)/g, "");
+                return s;
+            };
+
+            return {
+                grade: parts[0]?.trim(),
+                passage: parts[1]?.trim(),
+                instruction: parts[2]?.trim(),
+                indices: parts[3]?.split('|').map(n => parseInt(n.trim())).filter(n => !isNaN(n)),
+                compQ: clean(parts[4]),
+                compOptions: parts[5]?.split('|').map(s => s.trim())
+            };
+        }).filter(q => q.grade === grade);
+
+        if (quizzes.length === 0) return;
+        
+        currentQuiz = quizzes[Math.floor(Math.random() * quizzes.length)];
+        document.getElementById('setup').classList.add('hidden');
+        document.getElementById('game-container').classList.remove('hidden');
+        document.getElementById('pText').innerText = currentQuiz.passage;
+        goToStep(1);
+    }
+
+    function goToStep(step) {
+        document.getElementById('step1').classList.add('hidden');
+        document.getElementById('step2').classList.add('hidden');
+        document.getElementById('step3').classList.add('hidden');
+        document.getElementById('step' + step).classList.remove('hidden');
+        if (step === 2) setupWordHunter();
+        if (step === 3) setupComprehension();
+    }
+
+    function setupWordHunter() {
+        const container = document.getElementById('interactivePassage');
+        const words = currentQuiz.passage.split(/\s+/);
+        container.innerHTML = '';
+        foundIndices.clear();
+        document.getElementById('taskInstruct').innerText = "🎯 Task: " + currentQuiz.instruction;
+        document.getElementById('nextStepBtn').classList.add('hidden');
+        document.getElementById('foundCounter').innerText = `Found: 0 / ${currentQuiz.indices.length}`;
+
+        words.forEach((word, index) => {
+            const span = document.createElement('span');
+            span.innerText = word + ' ';
+            span.className = 'word';
+            span.onclick = () => {
+                if (currentQuiz.indices.includes(index)) {
+                    span.classList.add('correct');
+                    foundIndices.add(index);
+                    document.getElementById('foundCounter').innerText = `Found: ${foundIndices.size} / ${currentQuiz.indices.length}`;
+                    if (foundIndices.size === currentQuiz.indices.length) {
+                        document.getElementById('nextStepBtn').classList.remove('hidden');
+                    }
+                } else {
+                    span.classList.add('incorrect');
+                    setTimeout(() => span.classList.remove('incorrect'), 500);
+                }
+            };
+            container.appendChild(span);
+        });
+    }
+
+    function setupComprehension() {
+        document.getElementById('compQuestion').innerText = currentQuiz.compQ;
+        const optContainer = document.getElementById('compOptions');
+        optContainer.innerHTML = '';
+        currentQuiz.compOptions.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = 'btn';
+            btn.style.background = '#8e44ad';
+            btn.style.boxShadow = '0 4px 0 #5e3370';
+            btn.innerText = opt;
+            btn.onclick = () => {
+                document.getElementById('game-container').classList.add('hidden');
+                document.getElementById('win-screen').classList.remove('hidden');
+            };
+            optContainer.appendChild(btn);
+        });
+    }
+</script>
+</body>
+</html>
